@@ -10,12 +10,10 @@ import sqlite3
 import time
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
-
+#creates DB file
 DB_FILE = "totally_not_my_privateKeys.db"
-
 conn = sqlite3.connect(DB_FILE, check_same_thread=False)
 cursor = conn.cursor()
-
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS keys(
     kid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -23,7 +21,6 @@ CREATE TABLE IF NOT EXISTS keys(
     exp INTEGER NOT NULL
 )
 """)
-
 conn.commit()
 
 
@@ -39,6 +36,7 @@ expired_key = rsa.generate_private_key(
     key_size=2048,
 )
 
+#RSA key -> PEM bytes
 pem = private_key.private_bytes(
     encoding=serialization.Encoding.PEM,
     format=serialization.PrivateFormat.TraditionalOpenSSL,
@@ -50,6 +48,7 @@ expired_pem = expired_key.private_bytes(
     encryption_algorithm=serialization.NoEncryption()
 )
 
+#inserts key into DB
 def insert_key(pem_key, exp_timestamp):
     cursor.execute(
         "INSERT INTO keys (key, exp) VALUES (?, ?)",
@@ -71,6 +70,8 @@ def int_to_base64(value):
     return encoded.decode('utf-8')
 
 
+
+#returns valid or expired from DB
 def get_signing_key(use_expired=False):
     now = int(time.time())
     if use_expired:
@@ -85,6 +86,7 @@ def get_signing_key(use_expired=False):
         )
     return cursor.fetchone()
 
+#returns unexpired keys and converts into JWKS format
 def get_valid_keys():
     now = int(time.time())
     cursor.execute(
@@ -93,6 +95,7 @@ def get_valid_keys():
     )
     return cursor.fetchall()
 
+#if DB empty, insert one key which lasts an hour
 def initialize_keys():
     cursor.execute("SELECT COUNT(*) FROM keys")
     count = cursor.fetchone()[0]
